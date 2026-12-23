@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CIN checker: read any CIN or LLPIN</title>
+<meta name="description" content="Paste a list of CINs and LLPINs. See which are valid, what is wrong with the rest, and the type, state and year of each company.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d1029'/%3E%3Cpath d='M6 21h4M12 21h8M22 21h4' stroke='%23d79be6' stroke-width='3'/%3E%3Cpath d='M8 10v6M14 10v6M18 10v6M24 10v6' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#input">Skip to the input</a>
+
+<header class="top wrap">
+  <a class="brand" href="./">CIN checker</a>
+  <a class="by" href="#made-by">by Nithin</a>
+</header>
+
+<main class="wrap">
+  <div class="intro">
+    <h1>Every CIN tells you <em>six things.</em></h1>
+    <p>Paste a list of CINs and LLPINs. See what each one says, and exactly what’s wrong with the ones that don’t work.</p>
+  </div>
+
+  <!-- The number itself, one slot per character. Filled in by app.js. -->
+  <section class="stage" aria-label="Number, part by part">
+    <div class="stage-top"><p id="stage-title"></p><p id="stage-status"></p></div>
+    <div id="stage-code"></div>
+  </section>
+
+  <div class="work">
+    <section class="entry" aria-labelledby="input-label">
+      <div class="bar">
+        <label id="input-label" for="input">Your list</label>
+        <span id="line-count"></span>
+      </div>
+      <textarea id="input" spellcheck="false" autocapitalize="characters" autocomplete="off" autocorrect="off" wrap="off"
+        aria-describedby="input-help" placeholder="One per line, for example&#10;L17110MH1973PLC019786&#10;AAA-7625"></textarea>
+      <div class="entry-actions">
+        <button class="btn primary" id="paste" type="button">Paste</button>
+        <button class="btn" id="example" type="button">Try an example</button>
+        <button class="btn quiet" id="clear" type="button" hidden>Clear</button>
+      </div>
+      <p id="input-help" class="help">Results appear as you type. Your list stays in this browser.</p>
+    </section>
+
+    <section class="results" id="results" aria-labelledby="results-title" tabindex="-1">
+      <div class="bar">
+        <h2 id="results-title">Results</h2>
+        <div class="tools" id="tools" hidden>
+          <button class="btn small" id="share" type="button">Copy link</button>
+          <button class="btn small" id="csv" type="button">Download CSV</button>
+        </div>
+      </div>
+      <p class="sr" id="announce" role="status"></p>
+
+      <div class="empty" id="empty">
+        <p class="empty-title">Nothing to check yet</p>
+        <p>Add a CIN or LLPIN and it’s read here straight away.</p>
+        <dl>
+          <div><dt>CIN</dt><dd>21 characters, for a company</dd></div>
+          <div><dt>LLPIN</dt><dd>7 characters, for an LLP</dd></div>
+        </dl>
+      </div>
+
+      <div id="filled" hidden>
+        <div class="summary">
+          <div class="filters" role="group" aria-label="Show">
+            <button type="button" data-filter="all" aria-pressed="true">All <b id="n-all"></b></button>
+            <button type="button" data-filter="valid" aria-pressed="false">Valid <b id="n-valid"></b></button>
+            <button type="button" data-filter="invalid" aria-pressed="false">Not valid <b id="n-invalid"></b></button>
+          </div>
+          <p id="facts"></p>
+        </div>
+        <table role="table">
+          <thead role="rowgroup"><tr role="row">
+            <th role="columnheader" scope="col">Number</th><th role="columnheader" scope="col">Type</th>
+            <th role="columnheader" scope="col">Listing</th><th role="columnheader" scope="col">State</th>
+            <th role="columnheader" scope="col">Year</th><th role="columnheader" scope="col"><span class="sr">Details</span></th>
+          </tr></thead>
+          <tbody id="rows" role="rowgroup"></tbody>
+        </table>
+        <p class="none" id="none" hidden></p>
+        <button class="btn" id="more" type="button" hidden></button>
+        <p class="caveat">“Valid” means the number is built correctly. It doesn’t prove the company exists or is active. Open it on FileSure to check.</p>
+      </div>
+    </section>
+  </div>
+
+  <section class="guide" aria-labelledby="guide-title">
+    <h2 id="guide-title">Good to know</h2>
+    <div class="guide-grid">
+      <div><h3>A CIN can change</h3><p>Listing, converting from private to public, or moving to another state gives a company a new CIN. The year and registration number usually stay.</p></div>
+      <div><h3>Some states have several codes</h3><p>Pune is PN and Coimbatore is TZ. Odisha is OD or OR. Since February 2026, new registrars in Delhi, Maharashtra, Uttar Pradesh and West Bengal have their own codes too.</p></div>
+      <div><h3>An LLPIN says very little</h3><p>It has no state, year or industry inside. For those you need the LLP’s record.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer id="made-by">
+  <div class="wrap">
+    <p><strong>Designed and built by Nithin</strong><br>Take-home project for FileSure. Not an official FileSure page.</p>
+    <p class="mark" aria-hidden="true">Nithin</p>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" hidden><span></span><button type="button" hidden>Undo</button></div>
+
+<script src="cin.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
