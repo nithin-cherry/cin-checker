@@ -5,7 +5,7 @@ Paste CINs and LLPINs, one per line. See which are valid, exactly what is wrong 
 Built by Nithin as a take-home project for FileSure, with Claude. Not an official FileSure page.
 
 - **Live page:** https://cin-checker-nithin.netlify.app
-- **AI chats:** [Building the CIN checker with Claude](https://claude.ai/share/3da5c2a2-25b5-4693-b192-c28443376d4d)
+- **AI chats:** [Building the CIN checker with Claude](https://claude.ai/share/3da5c2a2-25b5-4693-b192-c28443376d4d), [CIN and LLPIN research with ChatGPT](https://chatgpt.com/share/6b2d22a4-46b0-83e8-8c6b-af69ec7de3b3). Copies are in [`ai-chats`](ai-chats).
 
 ## Run it
 
