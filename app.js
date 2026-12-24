@@ -16,6 +16,8 @@
   let shown = PAGE;
   let openRows = new Set();  // by position in the list
   let typing = false;        // the last change was a keystroke, not a paste
+  let staged = null;         // position of the row in the big display, or null for the example
+  let detailsOpen = false;
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const count = (n) => n.toLocaleString('en-IN');
@@ -37,11 +39,38 @@
     }).join('') + '</dl>';
   }
 
+  const EXAMPLE_RESULT = CIN.parse('L17110MH1973PLC019786');
+
   function drawStage(row) {
+    staged = row ? row.index : null;
+    drawNumber(row);
+    drawDetails(row);
+    document.querySelectorAll('tr.main').forEach((tr) => tr.classList.toggle('staged', +tr.dataset.row === staged));
+  }
+
+  // The panel under the display. It explains; it doesn't repeat the parts shown above it.
+  function drawDetails(row) {
+    const button = $('details-toggle'), panel = $('details');
+    const r = row ? row.result : EXAMPLE_RESULT;
+    button.hidden = !!(row && row.typing);
+    panel.hidden = button.hidden || !detailsOpen;
+    button.setAttribute('aria-expanded', String(!panel.hidden));
+    button.firstElementChild.textContent = detailsOpen ? 'Hide details' : r.status === 'invalid' ? 'What’s wrong?' : 'More details';
+    if (panel.hidden) return;
+    const about = CIN.explain(r);
+    panel.innerHTML = about ? `
+      <p class="sentence">${esc(about.sentence)}</p>
+      ${r.warnings.map((w) => `<p class="warning">${esc(w)}</p>`).join('')}
+      <dl class="fact-grid">${about.facts.map((f) => `<div><dt>${esc(f.label)}</dt><dd>${f.value ? `<b>${esc(f.value)}</b>` : ''}${esc(f.note)}</dd></div>`).join('')}</dl>
+      <div class="beyond"><p><b>Not inside the number:</b> name, status, ${r.kind === 'llp' ? 'partners' : 'directors'}, address and accounts. FileSure has a page for each of these.</p>${fileSureLinks(r)}</div>`
+      : `<ul class="why">${r.errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>${fixHtml(row)}`;
+  }
+
+  function drawNumber(row) {
     const stage = $('stage-code'), title = $('stage-title'), status = $('stage-status');
     status.className = '';
     if (!row) {
-      stage.innerHTML = drawCode(CIN.parse('L17110MH1973PLC019786').parts);
+      stage.innerHTML = drawCode(EXAMPLE_RESULT.parts);
       stage.firstChild.classList.add('intro-run');
       title.textContent = 'Reliance Industries’ CIN, read part by part';
       status.textContent = '';
@@ -88,7 +117,7 @@
     rows = items.map((item, index) => {
       const result = CIN.parse(item.raw);
       const row = { ...item, index, result, duplicateOf: null, typing: false };
-      if (item.line === line && result.status === 'invalid' && !item.picked && result.code.length < 21
+      if (item.line === line && result.status === 'invalid' && !result.isDate && !item.picked && result.code.length < 21
         && !(result.kind === 'llp' && result.code.length >= 7)) row.typing = true;
       if (result.code && !row.typing) {
         if (first.has(result.code)) row.duplicateOf = first.get(result.code);
@@ -96,11 +125,9 @@
       }
       return row;
     });
-    // A single number opens by itself: whoever checks one wants everything about it.
-    if (rows.length === 1 && isGood(rows[0])) openRows.add(0);
-    const current = rows.find((r) => r.line === caretLine()) || rows[0];
-    drawStage(current);
+    const at = caretLine(); // once, not per row: it reads the whole text
     draw();
+    drawStage(rows.find((r) => r.line === at) || rows[0]);
     $('line-count').textContent = !rows.length ? '' : all.length > MAX
       ? `First ${count(MAX)} of ${count(all.length)}` : `${count(rows.length)} ${rows.length === 1 ? 'number' : 'numbers'}`;
     $('clear').hidden = !input.value;
@@ -156,7 +183,17 @@
     return r.parts.map((p) => (p.bad ? `<i>${esc(clip(p.text, 24))}</i>` : esc(p.text))).join('');
   }
 
+  const fixHtml = (row) => (row.result.suggestion ? `<div class="fix"><span>Did you mean</span><code>${markChange(row.result.code, row.result.suggestion)}</code>
+          <button class="btn small" type="button" data-fix="${row.index}">Use this</button></div>` : '');
+  // Point at what the fix changes: "O" and "0" are easy to miss.
+  function markChange(from, to) {
+    const old = from.length === 7 ? from.slice(0, 3) + '-' + from.slice(3) : from;
+    return Array.from(to).map((c, i) => (c === old[i] ? esc(c) : `<mark>${esc(c)}</mark>`)).join('');
+  }
+
   const sourceUrl = (r) => `https://www.filesure.in/company/company/${encodeURIComponent(r.display)}`;
+
+  const skippedText = (row) => clip(row.skipped.slice(0, 4).join(', ') + (row.skipped.length > 4 ? '…' : ''), 90);
 
   function drawRow(row) {
     const r = row.result, open = openRows.has(row.index);
@@ -165,7 +202,8 @@
     const kind = isGood(row) ? (r.kind === 'llp' ? 'LLP' : 'Company') : '';
     const number = `<td role="cell"><div class="num">${row.typing ? esc(r.code) : markNumber(r)}</div>
       <div class="meta"><span class="tag ${status[0]}">${status[1]}</span>${kind ? `<span>${kind}</span>` : ''}<span>Line ${count(row.line + 1)}</span>${
-        row.duplicateOf !== null ? `<span>Repeat of line ${count(row.duplicateOf + 1)}</span>` : ''}</div></td>`;
+        row.duplicateOf !== null ? `<span>Repeat of line ${count(row.duplicateOf + 1)}</span>` : ''}${
+        row.skipped.length ? `<span class="skipped">Skipped on this line: ${esc(skippedText(row))}</span>` : ''}</div></td>`;
 
     let middle;
     if (isGood(row)) {
@@ -176,27 +214,25 @@
       const need = typingLlpin(r) ? 7 : 21;
       middle = `<td role="cell" class="wide" colspan="4">${r.code.length} of ${need} characters so far.</td>`;
     } else {
-      middle = `<td role="cell" class="wide" colspan="4"><ul class="why">${r.errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>${
-        r.suggestion ? `<div class="fix"><span>Did you mean</span><code>${r.suggestion}</code>
-          <button class="btn small" type="button" data-fix="${row.index}">Use this</button></div>` : ''}</td>`;
+      middle = `<td role="cell" class="wide" colspan="4"><ul class="why">${r.errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>${fixHtml(row)}</td>`;
     }
 
-    const canOpen = r.parts.length > 0 && !row.typing;
-    const toggle = `<td role="cell" class="end">${canOpen ? `<button class="toggle" type="button" data-open="${row.index}" aria-expanded="${open}" aria-label="Details for ${esc(r.display)}">
+    const canOpen = isGood(row);
+    const toggle = `<td role="cell" class="end">${canOpen ? `<button class="toggle" type="button" data-open="${row.index}" aria-expanded="${open}" aria-label="FileSure links for ${esc(r.display)}">
       <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></button>` : ''}</td>`;
-    const main = `<tr role="row" class="main${open && canOpen ? ' open' : ''}" ${canOpen ? `data-row="${row.index}"` : ''}>${number}${middle}${toggle}</tr>`;
+    const main = `<tr role="row" class="main${open && canOpen ? ' open' : ''}${row.index === staged ? ' staged' : ''}" data-row="${row.index}">${number}${middle}${toggle}</tr>`;
     return main + (open && canOpen ? drawDetail(row) : '');
   }
 
-  function drawDetail(row) {
-    const r = row.result;
+  function fileSureLinks(r) {
     const url = sourceUrl(r);
     const link = (hash, text) => `<a class="btn small" target="_blank" rel="noopener" href="${url}#${hash}">${text}<span class="sr"> (opens FileSure in a new tab)</span></a>`;
-    return `<tr role="row" class="detail"><td role="cell" colspan="6">
-      ${r.warnings.map((w) => `<p class="warning">${esc(w)}</p><br>`).join('')}
-      ${drawCode(r.parts, r.kind === 'llp')}
-      ${isGood(row) ? `<div class="links"><span>Look it up on FileSure</span>${link('people', r.kind === 'llp' ? 'Partners' : 'Directors')}${link('registration', 'Address and capital')}${link('financials', 'Financials')}${link('public-documents', 'Filings')}</div>` : ''}
-    </td></tr>`;
+    return `<div class="links">${link('people', r.kind === 'llp' ? 'Partners' : 'Directors')}${link('registration', 'Address and capital')}${link('financials', 'Financials')}${link('public-documents', 'Filings')}</div>`;
+  }
+
+  // The parts are in the big display, so an open row only adds the links.
+  function drawDetail(row) {
+    return `<tr role="row" class="detail"><td role="cell" colspan="6"><p class="links-title">Look it up on FileSure</p>${fileSureLinks(row.result)}</td></tr>`;
   }
 
   // ------------------------------------------------------------ actions
@@ -222,12 +258,12 @@
   }
 
   function toCsv() {
-    const head = ['Line', 'Number', 'Valid', 'What is wrong', 'Company or LLP', 'Type', 'Listed', 'State', 'Year', 'Industry code', 'Registration number', 'Note'];
+    const head = ['Line', 'Number', 'Valid', 'What is wrong', 'Company or LLP', 'Type', 'Listed', 'State', 'Year', 'Industry code', 'Registration number', 'Note', 'FileSure page'];
     const body = rows.map((row) => {
       const r = row.result;
       return [row.line + 1, r.display || r.raw, isGood(row) ? 'Yes' : 'No', r.errors.join(' '),
         r.kind === 'llp' ? 'LLP' : r.kind === 'company' ? 'Company' : '', [r.type, r.typeNote].filter(Boolean).join(', '), r.listing, r.state, r.year, r.industry, r.reg,
-        [...r.warnings, row.duplicateOf !== null ? `Repeat of line ${row.duplicateOf + 1}` : ''].filter(Boolean).join(' ')];
+        [...r.warnings, row.duplicateOf !== null ? `Repeat of line ${row.duplicateOf + 1}.` : '', row.skipped.length ? `Skipped on this line: ${row.skipped.join(', ')}` : ''].filter(Boolean).join(' '), isGood(row) ? sourceUrl(r) : ''];
     });
     // A cell that starts with = + - @ would run as a formula in Excel, so it gets a leading quote.
     const safe = (v) => { let s = String(v); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
@@ -239,12 +275,24 @@
     openRows.clear(); shown = PAGE;
     if (e.inputType === 'insertFromPaste') { clearTimeout(timer); filter = 'all'; update(); goToResults(); } else updateSoon();
   });
-  input.addEventListener('blur', () => { if (typing) { typing = false; update(); } });
+  // Leaving the box ends typing. Wait for the click that caused it: redrawing the table
+  // between press and release would swallow a click on "Use this" or on a row.
+  let pressed = false;
+  document.addEventListener('pointerdown', () => { pressed = true; }, true);
+  for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => { pressed = false; }, true);
+  input.addEventListener('blur', () => {
+    const finish = () => {
+      if (pressed) return setTimeout(finish, 100);
+      if (typing && document.activeElement !== input) { typing = false; update(); }
+    };
+    setTimeout(finish, 200);
+  });
   // Moving the caret to another line shows that line in the big display.
   document.addEventListener('selectionchange', () => {
     if (document.activeElement !== input || !rows.length || typing) return;
-    const row = rows.find((r) => r.line === caretLine());
-    if (row) drawStage(row);
+    const at = caretLine();
+    const row = rows.find((r) => r.line === at);
+    if (row && row.index !== staged) drawStage(row);
   });
 
   $('paste').addEventListener('click', async () => {
@@ -272,20 +320,33 @@
     filter = b.dataset.filter; shown = PAGE; draw();
   });
 
-  $('rows').addEventListener('click', (e) => {
+  function useFix(e) {
     const fix = e.target.closest('[data-fix]');
     if (fix) {
       const row = rows[+fix.dataset.fix], before = input.value;
       const lines = before.split(/\r\n|\r|\n/);
-      lines[row.line] = lines[row.line].replace(row.raw, () => row.result.suggestion);
-      typing = false; input.value = lines.join('\n'); update();
-      return toast(`Line ${count(row.line + 1)} changed`, () => { input.value = before; update(); });
+      const text = lines[row.line];
+      lines[row.line] = text.slice(0, row.at) + row.result.suggestion + text.slice(row.at + row.raw.length);
+      const show = (value) => { typing = false; input.value = value; update(); drawStage(rows[row.index]); };
+      show(lines.join('\n'));
+      toast(`Line ${count(row.line + 1)} changed`, () => show(before));
     }
+    return !!fix;
+  }
+  $('details').addEventListener('click', useFix);
+  $('details-toggle').addEventListener('click', () => {
+    detailsOpen = !detailsOpen;
+    drawDetails(staged === null ? null : rows[staged]);
+  });
+
+  $('rows').addEventListener('click', (e) => {
+    if (useFix(e)) return;
     if (e.target.closest('a') || String(window.getSelection())) return;
     const hit = e.target.closest('[data-open], [data-row]'); if (!hit) return;
     const index = +(hit.dataset.open || hit.dataset.row);
-    if (openRows.has(index)) openRows.delete(index); else openRows.add(index);
-    drawStage(rows[index]); draw();
+    if (rows[index].typing) return;
+    if (openRows.has(index)) openRows.delete(index); else if (isGood(rows[index])) openRows.add(index);
+    draw(); drawStage(rows[index]);
     const button = document.querySelector(`[data-open="${index}"]`);
     if (button) button.focus({ preventScroll: true });
   });
@@ -293,7 +354,7 @@
   $('csv').addEventListener('click', () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([toCsv()], { type: 'text/csv;charset=utf-8' }));
-    a.download = 'cin-check.csv'; a.click();
+    a.download = 'cin-check.csv'; document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
 
@@ -309,6 +370,22 @@
     if (!location.hash.startsWith('#n=')) return '';
     try { return location.hash.slice(3).split(',').slice(0, MAX_SHARED).map(decodeURIComponent).join('\n'); } catch (err) { return ''; }
   }
-  window.addEventListener('hashchange', () => { const list = readLink(); if (list) setInput(list); });
-  setInput(readLink());
+
+  // About is a view of the same page, so opening it doesn't lose the list.
+  let loadedLink = '';
+  function route(moved) {
+    const about = location.hash === '#about';
+    $('about-page').hidden = !about; $('checker-page').hidden = about;
+    document.title = about ? 'About the CIN checker' : 'CIN checker: read any CIN or LLPIN';
+    $('nav-about').toggleAttribute('aria-current', about); $('nav-checker').toggleAttribute('aria-current', !about);
+    // Coming back to a shared link must not undo changes made to the list since.
+    if (location.hash.startsWith('#n=') && location.hash !== loadedLink) { loadedLink = location.hash; setInput(readLink()); }
+    if (moved && /^#(about|checker)$/.test(location.hash)) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      if (about) $('about-title').focus({ preventScroll: true });
+    }
+  }
+  window.addEventListener('hashchange', () => route(true));
+  setInput('');
+  route(false);
 })();

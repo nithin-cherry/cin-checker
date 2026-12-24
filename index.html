@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CIN checker: read any CIN or LLPIN</title>
 <meta name="description" content="Paste a list of CINs and LLPINs. See which are valid, what is wrong with the rest, and the type, state and year of each company.">
+<meta property="og:title" content="CIN checker: read any CIN or LLPIN">
+<meta property="og:description" content="Paste a list. See what each number says, and exactly what’s wrong with the ones that don’t work.">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d1029'/%3E%3Cpath d='M6 21h4M12 21h8M22 21h4' stroke='%23d79be6' stroke-width='3'/%3E%3Cpath d='M8 10v6M14 10v6M18 10v6M24 10v6' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
@@ -14,21 +16,32 @@
 <a class="skip" href="#input">Skip to the input</a>
 
 <header class="top wrap">
-  <a class="brand" href="./">CIN checker</a>
-  <a class="by" href="#made-by">by Nithin</a>
+  <a class="brand" href="#checker">CIN checker</a>
+  <nav aria-label="Main">
+    <a href="#checker" id="nav-checker">Checker</a>
+    <a href="#about" id="nav-about">About</a>
+  </nav>
+  <a class="by" href="#about">by Nithin</a>
 </header>
 
-<main class="wrap">
+<main class="wrap" id="checker-page">
   <div class="intro">
     <h1>Every CIN tells you <em>six things.</em></h1>
     <p>Paste a list of CINs and LLPINs. See what each one says, and exactly what’s wrong with the ones that don’t work.</p>
   </div>
 
   <!-- The number itself, one slot per character. Filled in by app.js. -->
-  <section class="stage" aria-label="Number, part by part">
-    <div class="stage-top"><p id="stage-title"></p><p id="stage-status"></p></div>
-    <div id="stage-code"></div>
-  </section>
+  <div class="stage-wrap" id="stage">
+    <section class="stage" aria-label="Number, part by part">
+      <div class="stage-top"><p id="stage-title"></p><p id="stage-status"></p></div>
+      <div id="stage-code"></div>
+    </section>
+    <button class="btn more-details" id="details-toggle" type="button" aria-expanded="false" aria-controls="details">
+      <span></span>
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+    </button>
+    <section class="details" id="details" aria-label="More about this number" hidden></section>
+  </div>
 
   <div class="work">
     <section class="entry" aria-labelledby="input-label">
@@ -78,7 +91,7 @@
           <thead role="rowgroup"><tr role="row">
             <th role="columnheader" scope="col">Number</th><th role="columnheader" scope="col">Type</th>
             <th role="columnheader" scope="col">Listing</th><th role="columnheader" scope="col">State</th>
-            <th role="columnheader" scope="col">Year</th><th role="columnheader" scope="col"><span class="sr">Details</span></th>
+            <th role="columnheader" scope="col">Year</th><th role="columnheader" scope="col"><span class="sr">FileSure links</span></th>
           </tr></thead>
           <tbody id="rows" role="rowgroup"></tbody>
         </table>
@@ -99,9 +112,39 @@
   </section>
 </main>
 
+<main class="wrap about" id="about-page" hidden>
+  <h1 tabindex="-1" id="about-title">A company’s number says more <em>than it looks.</em></h1>
+  <div class="about-lead">
+    <p>Every Indian company has a CIN of 21 characters, and every LLP has an LLPIN of 7. They’re on invoices, contracts and letterheads, and one mistyped character can hold up a filing. This page reads them, a whole list at a time.</p>
+  </div>
+
+  <div class="about-grid">
+    <section aria-labelledby="about-me">
+      <h2 id="about-me">Who made it</h2>
+      <p>I’m Nithin. I’m studying for an M.Sc in Life Science at NIT Rourkela, and I like coding, writing and design.</p>
+      <p>I built this as a take-home project for FileSure. The design direction and the decisions are mine, and I used Claude to research the rules, write code and look for mistakes. It isn’t an official FileSure page.</p>
+    </section>
+    <section aria-labelledby="about-choices">
+      <h2 id="about-choices">Choices I made</h2>
+      <dl class="choices">
+        <div><dt>The number comes first</dt><dd>Each character has its own place, so you can see which part means what, and which part is wrong.</dd></div>
+        <div><dt>A half-typed number isn’t a mistake</dt><dd>Nothing turns red until a finished part is wrong.</dd></div>
+        <div><dt>No silent fixes</dt><dd>If you typed the letter O for a zero, you’re offered a fix. A missing digit is never guessed.</dd></div>
+        <div><dt>Your list stays with you</dt><dd>It’s checked in your browser and isn’t sent anywhere. If you copy a link to share, the list travels inside that link.</dd></div>
+      </dl>
+    </section>
+    <section aria-labelledby="about-limits">
+      <h2 id="about-limits">What it can’t tell you</h2>
+      <p>“Valid” means the number is built correctly. It doesn’t prove the company exists. The name, directors and accounts aren’t inside the number either, so each valid one links to its record on FileSure.</p>
+      <p>The ministry doesn’t publish one full table of these codes, as far as I could find. I compared several guides with real CINs. Where they disagree, the page says so.</p>
+    </section>
+  </div>
+  <a class="btn primary" href="#checker">Check a number</a>
+</main>
+
 <footer id="made-by">
   <div class="wrap">
-    <p><strong>Designed and built by Nithin</strong><br>Take-home project for FileSure. Not an official FileSure page.</p>
+    <p><strong>Designed and built by Nithin</strong><br>Take-home project for FileSure. Not an official FileSure page. <a href="#about">About this project</a></p>
     <p class="mark" aria-hidden="true">Nithin</p>
   </div>
 </footer>
